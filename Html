@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Image Resizer</title>
+<style>
+  :root {
+    --bg: #1c1c1e;
+    --panel: #2a2a2d;
+    --border: #3a3a3d;
+    --text: #e8e8ea;
+    --muted: #9a9a9e;
+    --accent: #4f9eff;
+    --good: #4caf50;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 32px 20px;
+  }
+  .wrap { max-width: 640px; margin: 0 auto; }
+  h1 { font-size: 20px; font-weight: 600; margin: 0 0 4px; }
+  .sub { color: var(--muted); font-size: 13px; margin: 0 0 24px; }
+
+  .drop {
+    border: 2px dashed var(--border);
+    border-radius: 12px;
+    padding: 32px 20px;
+    text-align: center;
+    color: var(--muted);
+    cursor: pointer;
+    transition: border-color .15s, background .15s;
+    margin-bottom: 24px;
+  }
+  .drop.drag { border-color: var(--accent); background: #233044; color: var(--text); }
+  .drop input { display: none; }
+  .drop .fname { color: var(--text); font-size: 13px; margin-top: 8px; }
+  .drop .fmeta { font-size: 12px; margin-top: 2px; }
+
+  .field-row {
+    display: flex; align-items: center; gap: 12px; margin-bottom: 16px;
+  }
+  .field-row label {
+    width: 90px; font-size: 14px; font-weight: 600; flex-shrink: 0;
+  }
+  .field-row input[type="number"] {
+    width: 90px; background: var(--panel); border: 1px solid var(--border);
+    color: var(--text); padding: 8px 10px; border-radius: 6px; font-size: 14px;
+  }
+  .lock-btn {
+    width: 28px; height: 28px; border-radius: 50%; border: none;
+    background: var(--accent); color: white; cursor: pointer; font-size: 13px;
+    flex-shrink: 0;
+  }
+  .lock-btn.off { background: var(--border); color: var(--muted); }
+  select {
+    background: var(--panel); border: 1px solid var(--border);
+    color: var(--text); padding: 8px 10px; border-radius: 6px; font-size: 13px;
+  }
+
+  .row2 { display: flex; gap: 24px; margin: 20px 0; flex-wrap: wrap; }
+  .group { flex: 1; min-width: 140px; }
+  .group h3 { font-size: 13px; color: var(--muted); margin: 0 0 8px; font-weight: 600; }
+  .quality-val { font-size: 13px; color: var(--muted); margin-left: 8px; }
+  input[type="range"] { width: 100%; }
+
+  .bg-options { display: flex; gap: 8px; }
+  .bg-swatch {
+    width: 32px; height: 32px; border-radius: 6px; cursor: pointer;
+    border: 2px solid var(--border);
+  }
+  .bg-swatch.selected { border-color: var(--accent); }
+  .bg-swatch.white { background: #fff; }
+  .bg-swatch.black { background: #000; }
+
+  .go-btn {
+    width: 100%; background: var(--accent); color: white; border: none;
+    padding: 12px; border-radius: 8px; font-size: 15px; font-weight: 600;
+    cursor: pointer; margin-top: 8px;
+  }
+  .go-btn:hover { opacity: .9; }
+  .go-btn:disabled { background: var(--border); color: var(--muted); cursor: default; }
+
+  .result {
+    margin-top: 24px; padding: 16px; background: var(--panel);
+    border: 1px solid var(--border); border-radius: 10px;
+    display: none; align-items: center; gap: 14px;
+  }
+  .result img { width: 64px; height: 64px; object-fit: cover; border-radius: 6px; }
+  .result .info { flex: 1; font-size: 13px; }
+  .result .info .good { color: var(--good); }
+  .result a {
+    background: var(--good); color: white; text-decoration: none;
+    padding: 8px 16px; border-radius: 6px; font-size: 13px; font-weight: 600;
+  }
+  .mode-btn {
+    background: var(--panel); border: 1px solid var(--border); color: var(--muted);
+    padding: 7px 14px; font-size: 13px; cursor: pointer;
+  }
+  .mode-btn:first-child { border-radius: 6px 0 0 6px; }
+  .mode-btn:last-child { border-radius: 0 6px 6px 0; border-left: none; }
+  .mode-btn.active { background: var(--accent); color: white; border-color: var(--accent); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Image Resizer</h1>
+  <p class="sub">Local only — nothing leaves your browser. Set size and quality directly, like reduceimages.com.</p>
+
+  <div class="drop" id="drop">
+    <div id="dropText">Drop an image here, or click to choose</div>
+    <input type="file" id="fileInput" accept="image/*">
+  </div>
+
+  <div class="field-row" style="margin-bottom: 8px;">
+    <label style="width:auto;">Mode</label>
+    <div class="bg-options" style="gap:0;">
+      <button class="mode-btn active" id="modePercent" type="button">Resize %</button>
+      <button class="mode-btn" id="modeSize" type="button">Target Size (KB)</button>
+    </div>
+  </div>
+
+  <div class="field-row" id="percentFields">
+    <label>Scale <span class="quality-val" id="scaleVal">100%</span></label>
+    <input type="range" id="scaleSlider" min="1" max="100" value="100" style="flex:1;">
+  </div>
+
+  <div class="field-row" id="sizeFields" style="display:none;">
+    <label>Target</label>
+    <input type="number" id="targetKB" value="80">
+    <span style="color:var(--muted); font-size:13px;">KB</span>
+  </div>
+
+  <div class="row2">
+    <div class="group">
+      <h3>Format</h3>
+      <select id="format" style="width:100%;">
+        <option value="image/jpeg">JPG</option>
+        <option value="image/png">PNG</option>
+        <option value="image/webp">WEBP</option>
+      </select>
+    </div>
+    <div class="group">
+      <h3>Quality <span class="quality-val" id="qVal">90%</span></h3>
+      <input type="range" id="quality" min="1" max="100" value="90">
+    </div>
+    <div class="group" id="bgGroup" style="display:none;">
+      <h3>Background</h3>
+      <div class="bg-options">
+        <div class="bg-swatch white selected" data-bg="#ffffff"></div>
+        <div class="bg-swatch black" data-bg="#000000"></div>
+      </div>
+    </div>
+  </div>
+
+  <button class="go-btn" id="goBtn" disabled>Resize Image</button>
+
+  <div class="result" id="result">
+    <img id="resultImg" src="">
+    <div class="info" id="resultInfo"></div>
+    <a id="resultDl" download>Download</a>
+  </div>
+</div>
+
+<script>
+const drop = document.getElementById('drop');
+const fileInput = document.getElementById('fileInput');
+const dropText = document.getElementById('dropText');
+const widthInput = document.getElementById('width');
+const scaleSlider = document.getElementById('scaleSlider');
+const scaleVal = document.getElementById('scaleVal');
+const formatSelect = document.getElementById('format');
+const qualitySlider = document.getElementById('quality');
+const qVal = document.getElementById('qVal');
+const bgGroup = document.getElementById('bgGroup');
+const goBtn = document.getElementById('goBtn');
+const result = document.getElementById('result');
+const resultImg = document.getElementById('resultImg');
+const resultInfo = document.getElementById('resultInfo');
+const resultDl = document.getElementById('resultDl');
+
+const modePercentBtn = document.getElementById('modePercent');
+const modeSizeBtn = document.getElementById('modeSize');
+const percentFields = document.getElementById('percentFields');
+const sizeFields = document.getElementById('sizeFields');
+const targetKBInput = document.getElementById('targetKB');
+let mode = 'percent';
+
+let bitmap = null;
+let origFile = null;
+let bgColor = '#ffffff';
+
+modePercentBtn.addEventListener('click', () => {
+  mode = 'percent';
+  modePercentBtn.classList.add('active');
+  modeSizeBtn.classList.remove('active');
+  percentFields.style.display = 'flex';
+  sizeFields.style.display = 'none';
+});
+modeSizeBtn.addEventListener('click', () => {
+  mode = 'size';
+  modeSizeBtn.classList.add('active');
+  modePercentBtn.classList.remove('active');
+  sizeFields.style.display = 'flex';
+  percentFields.style.display = 'none';
+});
+
+function encodeOnce(w, h, fmt, quality, bg) {
+  return new Promise(resolve => {
+    const canvas = document.createElement('canvas');
+    canvas.width = w; canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    if (fmt === 'image/jpeg') { ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h); }
+    ctx.drawImage(bitmap, 0, 0, w, h);
+    canvas.toBlob(b => resolve(b), fmt, quality);
+  });
+}
+
+['dragenter','dragover'].forEach(ev => drop.addEventListener(ev, e => {
+  e.preventDefault(); drop.classList.add('drag');
+}));
+['dragleave','drop'].forEach(ev => drop.addEventListener(ev, e => {
+  e.preventDefault(); drop.classList.remove('drag');
+}));
+drop.addEventListener('drop', e => { if (e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]); });
+drop.addEventListener('click', () => fileInput.click());
+fileInput.addEventListener('change', () => { if (fileInput.files[0]) loadFile(fileInput.files[0]); });
+
+async function loadFile(file) {
+  origFile = file;
+  bitmap = await createImageBitmap(file);
+  dropText.innerHTML = `<div class="fname">${file.name}</div><div class="fmeta">${bitmap.width} x ${bitmap.height} &nbsp; ${(file.size/1024/1024).toFixed(2)} MB</div>`;
+  goBtn.disabled = false;
+  scaleSlider.value = 100;
+  scaleVal.textContent = '100%';
+}
+
+scaleSlider.addEventListener('input', () => { scaleVal.textContent = scaleSlider.value + '%'; });
+
+qualitySlider.addEventListener('input', () => { qVal.textContent = qualitySlider.value + '%'; });
+
+formatSelect.addEventListener('change', () => {
+  bgGroup.style.display = formatSelect.value === 'image/jpeg' ? 'flex' : 'none';
+});
+formatSelect.dispatchEvent(new Event('change'));
+
+document.querySelectorAll('.bg-swatch').forEach(sw => {
+  sw.addEventListener('click', () => {
+    document.querySelectorAll('.bg-swatch').forEach(s => s.classList.remove('selected'));
+    sw.classList.add('selected');
+    bgColor = sw.dataset.bg;
+  });
+});
+
+goBtn.addEventListener('click', async () => {
+  if (!bitmap) return;
+  const fmt = formatSelect.value;
+  const ext = fmt === 'image/jpeg' ? 'jpg' : fmt === 'image/png' ? 'png' : 'webp';
+  let blob, targetW, targetH;
+
+  if (mode === 'percent') {
+    const scale = scaleSlider.value / 100;
+    targetW = Math.max(1, Math.round(bitmap.width * scale));
+    targetH = Math.max(1, Math.round(bitmap.height * scale));
+    const quality = qualitySlider.value / 100;
+    blob = await encodeOnce(targetW, targetH, fmt, quality, bgColor);
+  } else {
+    const targetBytes = (parseFloat(targetKBInput.value) || 80) * 1024;
+    let scale = 1.0, quality = 0.9;
+    targetW = bitmap.width; targetH = bitmap.height;
+    blob = await encodeOnce(targetW, targetH, fmt, quality, bgColor);
+    while (blob.size > targetBytes && scale > 0.1) {
+      scale -= 0.1;
+      targetW = Math.max(1, Math.round(bitmap.width * scale));
+      targetH = Math.max(1, Math.round(bitmap.height * scale));
+      blob = await encodeOnce(targetW, targetH, fmt, quality, bgColor);
+    }
+    while (blob.size > targetBytes && quality > 0.5) {
+      quality -= 0.05;
+      blob = await encodeOnce(targetW, targetH, fmt, quality, bgColor);
+    }
+  }
+
+  const outName = origFile.name.replace(/\.[^.]+$/, '') + '_resized.' + ext;
+  const url = URL.createObjectURL(blob);
+  resultImg.src = url;
+  resultInfo.innerHTML = `${targetW} x ${targetH}<br><span class="good">${(blob.size/1024).toFixed(1)} KB</span>`;
+  resultDl.href = url;
+  resultDl.download = outName;
+  result.style.display = 'flex';
+});
+</script>
+</body>
+</html>
